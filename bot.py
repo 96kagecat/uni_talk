@@ -76,13 +76,20 @@ async def on_message(message):
     logger.info("メッセージ受信")
     channel = message.channel
 
+    if random.random() < 0.3:
+        return
+
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
         await channel.send("えへへ")
         if random.random() < 0.5:
             return
 
-    if "キャベツ" in content:
+    if re.search(r"キャベツ|きゃべつ", content):
         await channel.send("きゃべつおいしい")
+        return
+
+    if re.search(r"レタス|れたす", content):
+        await channel.send("きゃべつがいい")
         return
 
     if re.search(r"ほめ|褒め", content):
