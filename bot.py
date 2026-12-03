@@ -48,7 +48,7 @@ async def on_ready():
 
 @tasks.loop(seconds=60)
 async def random_speaker():
-    """一定間隔で乱数判定し、条件成立時に発言する"""
+    """ランダム発言"""
     if random.random() >= SPEAK_PROBABILITY:
         logger.info("今回は発言しない")
         return
@@ -68,6 +68,70 @@ async def random_speaker():
 
     await channel.send(message)
     logger.info("発言しました: channel=%s message=%s", CHANNEL_ID, message)
+
+
+@random_speaker.before_loop
+async def before_random_speaker():
+    """ランダム発言処理をBot接続後まで待機する"""
+    await bot.wait_until_ready()
+
+
+@bot.event
+async def on_message(message):
+    """メッセージ受信時に内容に応じて返答する"""
+    if message.author.bot:
+        return
+
+    content = message.content
+    logger.info("メッセージ受信: channel=%s author=%s", message.channel.id,
+                message.author)
+    channel = message.channel
+
+    if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
+        await channel.send("えへへ")
+        return
+
+    if "キャベツ" in content:
+        await channel.send("きゃべつおいしい")
+        return
+
+    if "かしこさ" in content:
+        await channel.send("かしこさはひみつ")
+        return
+
+    if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
+        await channel.send("うにだよ")
+        if random.random() < 0.5:
+            return
+
+    if re.search(r"ごめん|ゴメン", content):
+        await channel.send("ゆるすよ")
+        return
+
+    if re.search(r"おめでとう|おいわい|祝|勝", content):
+        await channel.send("おめでとう")
+        return
+
+    if re.search(r"なに|何|なんで|なんだ", content):
+        await channel.send("なんだろね")
+        return
+
+    if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
+        await channel.send("わかんない")
+        return
+
+    if "www" in content:
+        await channel.send("くさ！")
+        return
+
+    if random.random() < 0.2:
+        word_groups = await collect_word_groups(channel)
+        message = create_text(word_groups)
+        await channel.send(message)
+    return
+
+    # コマンド処理したいときは記載
+    # await bot.process_commands(message)
 
 
 async def collect_word_groups(channel):
@@ -137,7 +201,11 @@ def create_text(word_groups):
         if auxiliary:
             text += random.choice(joiners) + auxiliary
 
-    return text + "！"
+    if random.random() < 0.5:
+        suffix = "！"
+    else:
+        suffix = "？"
+    return text + suffix
 
 
 def create_res_text(text, word_groups):
@@ -160,62 +228,6 @@ def create_res_text(text, word_groups):
         else:
             result.append(token.surface)
     return "".join(result)
-
-
-@random_speaker.before_loop
-async def before_random_speaker():
-    """ランダム発言処理をBot接続後まで待機する"""
-    await bot.wait_until_ready()
-
-
-@bot.event
-async def on_message(message):
-    """メッセージ受信時に内容に応じて返答する"""
-    if message.author.bot:
-        return
-
-    content = message.content
-    logger.info("メッセージ受信: channel=%s author=%s", message.channel.id,
-                message.author)
-
-    if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
-        await message.channel.send("えへへ")
-        return
-
-    if "キャベツ" in content:
-        await message.channel.send("きゃべつおいしい")
-        return
-
-    if "かしこさ" in content:
-        await message.channel.send("かしこさはひみつ")
-        return
-
-    if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
-        await message.channel.send("うにだよ")
-        if random.random() < 0.5:
-            return
-
-    if re.search(r"ごめん|ゴメン", content):
-        await message.channel.send("ゆるすよ")
-        return
-
-    if re.search(r"おめでとう|おいわい|祝|勝", content):
-        await message.channel.send("おめでとう")
-        return
-
-    if re.search(r"なに|何|なんで|なんだ", content):
-        await message.channel.send("なんだろね")
-        return
-
-    if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
-        await message.channel.send("わかんない")
-        return
-
-    if "www" in content:
-        await message.channel.send("くさ！")
-        return
-
-    await bot.process_commands(message)
 
 
 async def health_check(request):
