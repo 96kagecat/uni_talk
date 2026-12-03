@@ -5,6 +5,7 @@ import logging
 import os
 import random
 from contextlib import suppress
+import re
 
 from aiohttp import web
 import discord
@@ -18,12 +19,17 @@ CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 MESSAGES = [
-    "ふと思いついたことをつぶやいてみる。",
-    "今日は何かいいことがありそう。",
-    "みんな元気かな。",
+    "きゃべつおいしい",
+    "いいことありそう",
+    "げんきだよ",
+    "ごろん",
+    "ねてる",
+    "とげとげ",
+    "ごはん？",
 ]
 
 intents = discord.Intents.default()
+intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 
@@ -56,6 +62,56 @@ async def random_speaker():
 async def before_random_speaker():
     """ランダム発言処理をBot接続後まで待機する"""
     await bot.wait_until_ready()
+
+
+@bot.event
+async def on_message(message):
+    """メッセージ受信時に内容に応じて返答する"""
+    if message.author.bot:
+        return
+
+    content = message.content
+    logger.info("メッセージ受信: channel=%s author=%s", message.channel.id,
+                message.author)
+
+    if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
+        await message.channel.send("えへへ")
+        return
+
+    if "キャベツ" in content:
+        await message.channel.send("きゃべつおいしい")
+        return
+
+    if "かしこさ" in content:
+        await message.channel.send("かしこさはひみつ")
+        return
+
+    if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
+        await message.channel.send("うにだよ")
+        if random.random() < 0.5:
+            return
+
+    if re.search(r"ごめん|ゴメン", content):
+        await message.channel.send("ゆるすよ")
+        return
+
+    if re.search(r"おめでとう|おいわい|祝|勝", content):
+        await message.channel.send("おめでとう")
+        return
+
+    if re.search(r"なに|何|なんで|なんだ", content):
+        await message.channel.send("なんだろね")
+        return
+
+    if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
+        await message.channel.send("わかんない")
+        return
+
+    if "www" in content:
+        await message.channel.send("くさ！")
+        return
+
+    await bot.process_commands(message)
 
 
 async def health_check(request):
