@@ -19,6 +19,7 @@ CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
+MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
 MESSAGES = [
     "きゃべつおいしい",
     "いいことありそう",
@@ -55,7 +56,7 @@ async def random_speaker():
         return
 
     if random.random() < 0.3:
-        random.choice(MESSAGES)
+        message = random.choice(MESSAGES)
     else:
         words = await collect_words(channel)
         message = create_text(words)
@@ -158,15 +159,33 @@ async def collect_words(channel):
 
 
 def extract_words(text):
-    """メッセージから日本語・英数字のまとまりを抽出する
+    """メッセージから短い単語候補を抽出する
 
     Args:
         text (str): 解析対象のメッセージ本文
 
     Returns:
-        list[str]: 抽出した文字列のリスト
+        list[str]: 抽出した短い文字列のリスト
     """
-    return re.findall(r"[ぁ-んァ-ン一-龥A-Za-z0-9]+", text)
+    text = re.sub(r"https?://\S+", "", text)
+    chunks = re.split(
+        r"[\s、。！？!?.,，．:：;；「」『』（）()]+|"
+        r"は|が|を|に|へ|で|と|も|の|や|ね|よ|から|まで|より|って",
+        text,
+    )
+
+    words = []
+    for chunk in chunks:
+        chunk = re.sub(r"[^ぁ-んァ-ン一-龥A-Za-z0-9]", "", chunk)
+        if not chunk:
+            continue
+
+        for start in range(0, len(chunk), MAX_WORD_LENGTH):
+            word = chunk[start:start + MAX_WORD_LENGTH]
+            if word:
+                words.append(word)
+
+    return words
 
 
 def create_text(words):
