@@ -18,6 +18,7 @@ TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
+HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
 MESSAGES = [
     "きゃべつおいしい",
     "いいことありそう",
@@ -53,9 +54,47 @@ async def random_speaker():
         logger.warning("チャンネルを取得できない: %s", CHANNEL_ID)
         return
 
-    message = random.choice(MESSAGES)
+    if random.random() < 0.5:
+        message = random.choice(MESSAGES)
+    else:
+        message = await choose_random_word(channel)
     await channel.send(message)
     logger.info("発言しました: channel=%s message=%s", CHANNEL_ID, message)
+
+
+async def choose_random_word(channel):
+    """チャンネル履歴からランダムな単語を選ぶ
+
+    Args:
+        channel (discord.abc.Messageable): 履歴を取得するチャンネル
+
+    Returns:
+        str: 選択した単語、または履歴に単語がない場合の固定メッセージ
+    """
+    words = []
+
+    try:
+        async for history_message in channel.history(limit=HISTORY_LIMIT):
+            if history_message.author.bot:
+                continue
+
+            words.extend(
+                re.findall(
+                    r"[ぁ-んァ-ン一-龥A-Za-z0-9]+",
+                    history_message.content,
+                )
+            )
+    except discord.Forbidden:
+        logger.warning("メッセージ履歴を取得する権限がない")
+    except discord.HTTPException as error:
+        logger.warning("メッセージ履歴の取得に失敗: %s", error)
+
+    if not words:
+        return random.choice(MESSAGES)
+
+    selected_word = random.choice(words)
+    logger.info("履歴から単語を選択しました: %s", selected_word)
+    return selected_word
 
 
 @random_speaker.before_loop
