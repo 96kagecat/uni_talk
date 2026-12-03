@@ -51,13 +51,13 @@ async def random_speaker():
 
     channel = bot.get_channel(CHANNEL_ID)
     if channel is None:
-        logger.warning("チャンネルを取得できない: %s", CHANNEL_ID)
+        logger.warning("チャンネルを取得失敗")
         return
 
     words = await collect_words(channel)
     message = create_text(words)
     await channel.send(message)
-    logger.info("発言しました: channel=%s message=%s", CHANNEL_ID, message)
+    logger.info("ランダム発言済")
 
 
 @random_speaker.before_loop
@@ -73,20 +73,20 @@ async def on_message(message):
         return
 
     content = message.content
-    logger.info("メッセージ受信: channel=%s author=%s", message.channel.id,
-                message.author)
+    logger.info("メッセージ受信")
     channel = message.channel
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
         await channel.send("えへへ")
-        return
+        if random.random() < 0.5:
+            return
 
     if "キャベツ" in content:
         await channel.send("きゃべつおいしい")
         return
 
-    if "かしこさ" in content:
-        await channel.send("かしこさはひみつ")
+    if re.search(r"ほめ|褒め", content):
+        await channel.send("えらい")
         return
 
     if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
@@ -111,7 +111,7 @@ async def on_message(message):
         return
 
     if "www" in content:
-        await channel.send("くさ！")
+        await channel.send("そうげん？")
         return
 
     if random.random() < 0.5:
