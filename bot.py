@@ -54,8 +54,11 @@ async def random_speaker():
         logger.warning("チャンネルを取得失敗")
         return
 
-    words = await collect_words(channel)
-    message = create_text(words)
+    if random.random() < 0.3:
+        random.choice(MESSAGES)
+    else:
+        words = await collect_words(channel)
+        message = create_text(words)
     await channel.send(message)
     logger.info("ランダム発言済")
 
