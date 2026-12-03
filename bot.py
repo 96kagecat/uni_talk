@@ -19,10 +19,6 @@ CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
-NOUN = "名詞"
-PART = "助詞"
-VERB = "動詞"
-AUX = "助動詞"
 MESSAGES = [
     "きゃべつおいしい",
     "いいことありそう",
@@ -58,14 +54,8 @@ async def random_speaker():
         logger.warning("チャンネルを取得できない: %s", CHANNEL_ID)
         return
 
-    word_groups = await collect_word_groups(channel)
-    if not word_groups[NOUN]:
-        message = random.choice(MESSAGES)
-    elif random.random() < 0.5:
-        message = random.choice(word_groups[NOUN])
-    else:
-        message = create_text(word_groups)
-
+    words = await collect_words(channel)
+    message = create_text(words)
     await channel.send(message)
     logger.info("発言しました: channel=%s message=%s", CHANNEL_ID, message)
 
@@ -124,110 +114,66 @@ async def on_message(message):
         await channel.send("くさ！")
         return
 
-    if random.random() < 0.2:
-        word_groups = await collect_word_groups(channel)
-        message = create_text(word_groups)
-        await channel.send(message)
+    if random.random() < 0.5:
+        words = await collect_words(channel)
+        await channel.send(create_text(words))
     return
 
     # コマンド処理したいときは記載
     # await bot.process_commands(message)
 
 
-async def collect_word_groups(channel):
-    """チャンネル履歴を品詞別に分類する
+async def collect_words(channel):
+    """チャンネル履歴から単語らしい文字列を収集する
 
     Args:
         channel (discord.abc.Messageable): 履歴を取得するチャンネル
 
     Returns:
-        dict[str, list[str]]: 品詞ごとの単語リスト
+        list[str]: 履歴から抽出した単語のリスト
     """
-    from janome.tokenizer import Tokenizer
-
-    groups = {NOUN: [], PART: [], VERB: [], AUX: []}
-    tokenizer = Tokenizer()
+    words = []
 
     try:
         async for history_message in channel.history(limit=HISTORY_LIMIT):
             if history_message.author.bot:
                 continue
-
-            for token in tokenizer.tokenize(history_message.content):
-                part_of_speech = token.part_of_speech.split(",")[0]
-                if part_of_speech in groups and token.surface.strip():
-                    groups[part_of_speech].append(token.surface)
+            words.extend(extract_words(history_message.content))
     except discord.Forbidden:
         logger.warning("メッセージ履歴を取得する権限がない")
     except discord.HTTPException as error:
         logger.warning("メッセージ履歴の取得に失敗: %s", error)
 
-    return groups
+    return words
 
 
-def get_word(word_type, word_groups):
-    """指定した品詞から単語を1つ選ぶ"""
-    if not word_groups.get(word_type):
-        return ""
-    return random.choice(word_groups[word_type])
-
-
-def create_text(word_groups):
-    """履歴の単語からランダムな文を作る
+def extract_words(text):
+    """メッセージから日本語・英数字のまとまりを抽出する
 
     Args:
-        word_groups (dict[str, list[str]]): 品詞ごとの単語リスト
+        text (str): 解析対象のメッセージ本文
 
     Returns:
-        str: 生成した文
+        list[str]: 抽出した文字列のリスト
     """
-    joiners = ["は", "が", ""]
-    noun = get_word(NOUN, word_groups)
-    if not noun:
+    return re.findall(r"[ぁ-んァ-ン一-龥A-Za-z0-9]+", text)
+
+
+def create_text(words):
+    """履歴の単語からランダムな発言を作る
+
+    Args:
+        words (list[str]): 履歴から抽出した単語のリスト
+
+    Returns:
+        str: 生成した発言
+    """
+    if not words:
         return random.choice(MESSAGES)
 
-    if random.random() < 0.5:
-        text = noun
-    else:
-        text = get_word(PART, word_groups) + noun
-
-    if text and random.random() < 0.5:
-        verb = get_word(VERB, word_groups)
-        if verb:
-            text += random.choice(joiners) + verb
-
-    if text and random.random() < 0.3:
-        auxiliary = get_word(AUX, word_groups)
-        if auxiliary:
-            text += random.choice(joiners) + auxiliary
-
-    if random.random() < 0.5:
-        suffix = "！"
-    else:
-        suffix = "？"
-    return text + suffix
-
-
-def create_res_text(text, word_groups):
-    """文中の名詞を履歴由来の名詞に置き換える
-
-    Args:
-        text (str): 置き換え対象の文
-        word_groups (dict[str, list[str]]): 品詞ごとの単語リスト
-
-    Returns:
-        str: 名詞を置き換えた文
-    """
-    from janome.tokenizer import Tokenizer
-
-    tokenizer = Tokenizer()
-    result = []
-    for token in tokenizer.tokenize(str(text)):
-        if token.part_of_speech.startswith(NOUN) and word_groups[NOUN]:
-            result.append(get_word(NOUN, word_groups))
-        else:
-            result.append(token.surface)
-    return "".join(result)
+    word = random.choice(words)
+    suffix = random.choice(["", "！", "？", "だね", "かも"])
+    return word + suffix
 
 
 async def health_check(request):
