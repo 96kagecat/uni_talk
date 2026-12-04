@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
+HISTORY_CHANNEL_ID = int(os.environ["HISTORY_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
@@ -58,7 +59,11 @@ async def random_speaker():
     if random.random() < 0.3:
         message = random.choice(MESSAGES)
     else:
-        words = await collect_words(channel)
+        history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
+        if history_channel is None:
+            logger.warning("履歴取得用チャンネルを取得失敗")
+            return
+        words = await collect_words(channel, history_channel)
         message = create_text(words)
     await channel.send(message)
     logger.info("ランダム発言済")
@@ -73,12 +78,12 @@ async def before_random_speaker():
 @bot.event
 async def on_message(message):
     """メッセージ受信時に内容に応じて返答する"""
-    if message.author.bot:
-        return
-
-    content = message.content
     logger.info("メッセージ受信")
+    content = message.content
     channel = message.channel
+
+    if message.author.bot or channel.id != CHANNEL_ID:
+        return
 
     if random.random() < 0.3:
         return
@@ -125,35 +130,54 @@ async def on_message(message):
         await channel.send("そうげん？")
         return
 
+    if re.search(r"色|カラー", content):
+        await channel.send("ﾍﾟｯ")
+        color_code = create_random_color_code()
+        embed = discord.Embed(
+            title=color_code,
+            color=int(color_code.lstrip("#"), 16),
+        )
+        await channel.send(embed=embed)
+
     if random.random() < 0.5:
-        words = await collect_words(channel)
-        await channel.send(create_text(words))
+        history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
+        if history_channel is not None:
+            words = await collect_words(channel, history_channel)
+            await channel.send(create_text(words))
     return
 
     # コマンド処理したいときは記載
     # await bot.process_commands(message)
 
 
-async def collect_words(channel):
-    """チャンネル履歴から単語らしい文字列を収集する
+async def collect_words(*channels):
+    """複数チャンネルの履歴から単語らしい文字列を収集する
 
     Args:
-        channel (discord.abc.Messageable): 履歴を取得するチャンネル
+        *channels (discord.abc.Messageable): 履歴を取得するチャンネル
 
     Returns:
         list[str]: 履歴から抽出した単語のリスト
     """
     words = []
 
-    try:
-        async for history_message in channel.history(limit=HISTORY_LIMIT):
-            if history_message.author.bot:
-                continue
-            words.extend(extract_words(history_message.content))
-    except discord.Forbidden:
-        logger.warning("メッセージ履歴を取得する権限がない")
-    except discord.HTTPException as error:
-        logger.warning("メッセージ履歴の取得に失敗: %s", error)
+    for channel in channels:
+        try:
+            async for history_message in channel.history(limit=HISTORY_LIMIT):
+                if history_message.author.bot:
+                    continue
+                words.extend(extract_words(history_message.content))
+        except discord.Forbidden:
+            logger.warning(
+                "メッセージ履歴を取得する権限がない: channel=%s",
+                channel.id,
+            )
+        except discord.HTTPException as error:
+            logger.warning(
+                "メッセージ履歴の取得に失敗: channel=%s error=%s",
+                channel.id,
+                error,
+            )
 
     return words
 
@@ -201,8 +225,18 @@ def create_text(words):
         return random.choice(MESSAGES)
 
     word = random.choice(words)
-    suffix = random.choice(["", "！", "？", "だね", "かも"])
+    suffix = random.choice(["", "！", "？", "だね", "かも", "なの"])
     return word + suffix
+
+
+def create_random_color_code():
+    """ランダムなカラーコードを生成する
+
+    Returns:
+        str: #RRGGBB形式のカラーコード
+    """
+    color_value = random.randint(0, 0xFFFFFF)
+    return f"#{color_value:06X}"
 
 
 async def health_check(request):
