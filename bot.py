@@ -101,6 +101,15 @@ async def on_message(message):
     if channel.id != CHANNEL_ID:
         return
 
+    if re.search(r"色|カラー", content):
+        await channel.send("ﾍﾟｯ")
+        color_code = create_random_color_code()
+        embed = discord.Embed(
+            title=color_code,
+            color=int(color_code.lstrip("#"), 16),
+        )
+        await channel.send(embed=embed)
+
     if random.random() < 0.3:
         return
 
@@ -145,15 +154,6 @@ async def on_message(message):
     if "www" in content:
         await channel.send("そうげん？")
         return
-
-    if re.search(r"色|カラー", content):
-        await channel.send("ﾍﾟｯ")
-        color_code = create_random_color_code()
-        embed = discord.Embed(
-            title=color_code,
-            color=int(color_code.lstrip("#"), 16),
-        )
-        await channel.send(embed=embed)
 
     if random.random() < 0.5:
         history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
