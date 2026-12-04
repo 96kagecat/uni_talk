@@ -21,7 +21,8 @@ INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
 MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
-ALLOWED_BOT_ID = 864802145487814656
+_allowed_bot_id = os.getenv("ALLOWED_BOT_ID")
+ALLOWED_BOT_ID = int(_allowed_bot_id) if _allowed_bot_id else None
 MESSAGES = [
     "きゃべつおいしい",
     "いいことありそう",
@@ -79,8 +80,9 @@ async def before_random_speaker():
 @bot.event
 async def on_message(message):
     """メッセージ受信時に内容に応じて返答する"""
-    if message.author.bot and message.author.id != ALLOWED_BOT_ID:
-        return
+    if message.author.bot:
+        if ALLOWED_BOT_ID is None or message.author.id != ALLOWED_BOT_ID:
+            return
 
     logger.info("メッセージ受信")
     content = message.content
