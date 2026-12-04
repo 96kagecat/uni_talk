@@ -17,10 +17,10 @@ logger = logging.getLogger(__name__)
 
 TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
+# 動作確認用のチャンネル
 TEST_CHANNEL_ID = 1183223236905943070
 HISTORY_CHANNEL_ID = int(os.environ["HISTORY_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
-SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
 HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
 MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
 MIN_WORD_LENGTH = int(os.getenv("MIN_WORD_LENGTH", "2"))
@@ -64,7 +64,7 @@ async def on_ready():
 @tasks.loop(seconds=60)
 async def random_speaker():
     """ランダム発言"""
-    if random.random() >= SPEAK_PROBABILITY:
+    if random.random() < 0.7:
         logger.info("今回は発言しない")
         return
 
@@ -116,7 +116,7 @@ async def on_message(message):
         await channel.send("ﾍﾟｯ")
         color_code = create_random_color_code()
         embed = discord.Embed(
-            title=color_code,
+            description=color_code,
             color=int(color_code.lstrip("#"), 16),
         )
         await channel.send(embed=embed)
@@ -126,11 +126,6 @@ async def on_message(message):
         words = await collect_words(channels)
         await channel.send(create_text(words))
 
-    if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
-        await channel.send("えへへ")
-        if random.random() < 0.5:
-            return
-
     if re.search(r"キャベツ|きゃべつ", content):
         await channel.send("きゃべつおいしい")
         return
@@ -138,6 +133,19 @@ async def on_message(message):
     if re.search(r"レタス|れたす", content):
         await channel.send("きゃべつがいい")
         return
+
+    if re.search(r"おめでとう|おいわい|祝|勝", content):
+        await channel.send("おめでとう")
+        return
+
+    # 全体的な反応率を下げる
+    if random.random() < 0.2:
+        return
+
+    if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
+        await channel.send("えへへ")
+        if random.random() < 0.5:
+            return
 
     if re.search(r"ほめ|褒め", content):
         await channel.send("えらい")
@@ -153,22 +161,19 @@ async def on_message(message):
                 return
 
     if re.search(r"ごめん|ゴメン", content):
-        await channel.send("ゆるすよ")
+        await channel.send("ゆるす")
         return
 
-    if re.search(r"おめでとう|おいわい|祝|勝", content):
-        await channel.send("おめでとう")
-        return
+    if re.search(r"こら|コラ", content):
+        await channel.send("？")
 
     if re.search(r"なに|何|なんで|なんだ", content):
-        await channel.send("なんだろね")
-        if random.random() < 0.2:
-            return
+        if random.random() < 0.6:
+            await channel.send("なんだろね")
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
-        await channel.send("わかんない")
-        if random.random() < 0.2:
-            return
+        if random.random() < 0.6:
+            await channel.send("わかんない")
 
     if random.random() < 0.7:
         words = await collect_words(channels)
@@ -240,7 +245,7 @@ def extract_words(text):
 
 def is_valid_word(word):
     """単語候補が発言に適しているか判定する"""
-    if word.startswith(("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ")):
+    if word.startswith(("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ん")):
         return False
     if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
         return False
