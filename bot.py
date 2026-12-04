@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
+TEST_CHANNEL_ID = 1183223236905943070
 HISTORY_CHANNEL_ID = int(os.environ["HISTORY_CHANNEL_ID"])
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
 SPEAK_PROBABILITY = float(os.getenv("SPEAK_PROBABILITY", "0.2"))
@@ -98,7 +99,7 @@ async def on_message(message):
     content = message.content
     channel = message.channel
 
-    if channel.id != CHANNEL_ID:
+    if channel.id != CHANNEL_ID and channel.id != TEST_CHANNEL_ID:
         return
 
     if re.search(r"色|カラー", content):
