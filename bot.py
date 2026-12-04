@@ -6,6 +6,7 @@ import os
 import random
 import re
 from collections import Counter
+from pathlib import Path
 from contextlib import suppress
 
 from aiohttp import web
@@ -14,6 +15,9 @@ from discord.ext import commands, tasks
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent
+STOPWORDS_FILE = BASE_DIR / "stopwords.txt"
 
 TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
@@ -38,11 +42,14 @@ MESSAGES = [
 ]
 CONNECTORS = ("は", "と", "の", "も", "が")
 STOP_WORDS = {
-    "これ", "それ", "あれ", "ここ", "そこ", "こと", "もの", "ため",
-    "よう", "です", "ます", "でした", "だっ", "から", "まで",
-    "ので", "けど", "なの", "なる", "する", "した", "して",
+    line.strip()
+    for line in STOPWORDS_FILE.read_text(encoding="utf-8").splitlines()
+    if line.strip()
 }
-PARTICLE_ENDINGS = ("は", "が", "を", "に", "へ", "で", "と", "も", "の", "や", "ね", "よ")
+PARTICLE_ENDINGS = (
+    "は", "が", "を", "に", "へ", "で", "と", "も", "の", "や", "ね", "よ", "なん"
+)
+INVALID_STARTS = ("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ん")
 SUFFIXES = ["", "！", "？", "だね", "かも", "なの"]
 
 # デフォルトで発言候補になる言葉
@@ -179,7 +186,7 @@ async def on_message(message):
         if random.random() < 0.6:
             await channel.send("わかんない")
 
-    if random.random() < 0.6:
+    if random.random() < 0.5:
         words = await collect_words(channels)
         await channel.send(create_text(words))
         return
@@ -249,7 +256,7 @@ def extract_words(text):
 
 def is_valid_word(word):
     """単語候補が発言に適しているか判定する"""
-    if word.startswith(("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ん")):
+    if word.startswith(INVALID_STARTS):
         return False
     if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
         return False
