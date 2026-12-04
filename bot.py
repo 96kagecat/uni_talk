@@ -102,6 +102,12 @@ async def on_message(message):
     if channel.id != CHANNEL_ID and channel.id != TEST_CHANNEL_ID:
         return
 
+    # 履歴を読み込むチャンネルの設定
+    channels = [channel]
+    history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
+    if history_channel:
+        channels.append(history_channel)
+
     if re.search(r"色|カラー", content):
         await channel.send("ﾍﾟｯ")
         color_code = create_random_color_code()
@@ -111,7 +117,11 @@ async def on_message(message):
         )
         await channel.send(embed=embed)
 
-    if random.random() < 0.3:
+    if re.search(r"喋って|しゃべって|話して|はなして|会話|返事", content):
+        words = await collect_words(channels)
+        await channel.send(create_text(words))
+
+    if random.random() < 0.4:
         return
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
@@ -146,7 +156,8 @@ async def on_message(message):
 
     if re.search(r"なに|何|なんで|なんだ", content):
         await channel.send("なんだろね")
-        return
+        if random.random() < 0.5:
+            return
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
         await channel.send("わかんない")
@@ -156,11 +167,8 @@ async def on_message(message):
         await channel.send("そうげん？")
         return
 
-    if random.random() < 0.5:
-        history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
-        if history_channel is not None:
-            words = await collect_words(channel, history_channel)
-            await channel.send(create_text(words))
+    words = await collect_words(channels)
+    await channel.send(create_text(words))
     return
 
     # コマンド処理したいときは記載
