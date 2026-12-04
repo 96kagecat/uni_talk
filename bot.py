@@ -80,7 +80,7 @@ async def random_speaker():
         if history_channel is None:
             logger.warning("履歴取得用チャンネルを取得失敗")
             return
-        words = await collect_words(channel, history_channel)
+        words = await collect_words([channel, history_channel])
         message = create_text(words)
     await channel.send(message)
     logger.info("ランダム発言済")
@@ -120,6 +120,7 @@ async def on_message(message):
             color=int(color_code.lstrip("#"), 16),
         )
         await channel.send(embed=embed)
+        return
 
     if re.search(r"喋って|しゃべって|話して|はなして|会話|返事", content):
         words = await collect_words(channels)
@@ -193,7 +194,8 @@ async def collect_words(channels):
     for channel in channels:
         try:
             async for history_message in channel.history(limit=HISTORY_LIMIT):
-                if history_message.author.bot:
+                if history_message.author.bot \
+                        and history_message.author.id != ALLOWED_BOT_ID:
                     continue
                 words.extend(extract_words(history_message.content))
         except discord.Forbidden:
@@ -278,6 +280,7 @@ def create_text(words):
     candidate_words = list(candidates)
     weights = [score_word(word, candidates[word]) for word in candidate_words]
 
+    # 単語が2つ以上存在する場合、確率で組み合わせる
     if len(candidate_words) >= 2 and random.random() < 0.4:
         first_word = random.choices(candidate_words, weights=weights, k=1)[0]
         remaining_words = [
