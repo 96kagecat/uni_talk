@@ -122,12 +122,9 @@ async def on_message(message):
         await channel.send(embed=embed)
         return
 
-    if re.search(r"喋って|しゃべって|話して|はなして|会話|返事", content):
+    if re.search(r"喋って|しゃべって|話して|話す|はなして|会話|返事", content):
         words = await collect_words(channels)
         await channel.send(create_text(words))
-
-    if random.random() < 0.3:
-        return
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
         await channel.send("えへへ")
@@ -147,9 +144,13 @@ async def on_message(message):
         return
 
     if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
-        await channel.send("うにだよ")
         if random.random() < 0.5:
+            await channel.send("✹")
             return
+        else:
+            await channel.send("うにだよ")
+            if random.random() < 0.5:
+                return
 
     if re.search(r"ごめん|ゴメン", content):
         await channel.send("ゆるすよ")
@@ -166,15 +167,13 @@ async def on_message(message):
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
         await channel.send("わかんない")
-        return
+        if random.random() < 0.2:
+            return
 
-    if "www" in content:
-        await channel.send("そうげん？")
+    if random.random() < 0.7:
+        words = await collect_words(channels)
+        await channel.send(create_text(words))
         return
-
-    words = await collect_words(channels)
-    await channel.send(create_text(words))
-    return
 
     # コマンド処理したいときは記載
     # await bot.process_commands(message)
@@ -241,6 +240,8 @@ def extract_words(text):
 
 def is_valid_word(word):
     """単語候補が発言に適しているか判定する"""
+    if word.startswith(("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ")):
+        return False
     if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
         return False
     if word in STOP_WORDS:
@@ -252,6 +253,25 @@ def is_valid_word(word):
     if not re.search(r"[ぁ-んァ-ン一-龥A-Za-z]", word):
         return False
     return True
+
+
+def append_suffix(word):
+    """単語と語尾を重複なく結合する
+
+    Args:
+        word (str): 語尾を付ける単語または発言
+
+    Returns:
+        str: 重複部分を除いて結合した発言
+    """
+    suffix = random.choice(SUFFIXES)
+    max_overlap = min(len(word), len(suffix))
+
+    for overlap in range(max_overlap, 0, -1):
+        if word[-overlap:] == suffix[:overlap]:
+            return word + suffix[overlap:]
+
+    return word + suffix
 
 
 def create_text(words):
@@ -298,8 +318,7 @@ def create_text(words):
     else:
         msg = random.choices(candidate_words, weights=weights, k=1)[0]
 
-    suffix = random.choice(SUFFIXES)
-    return msg + suffix
+    return append_suffix(msg)
 
 
 def score_word(word, frequency):
