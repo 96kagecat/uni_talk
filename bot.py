@@ -36,13 +36,17 @@ MESSAGES = [
     "とげとげ",
     "ごはん？",
 ]
-FIXED_WORDS = []
+CONNECTORS = ("は", "と", "の", "も", "が")
 STOP_WORDS = {
     "これ", "それ", "あれ", "ここ", "そこ", "こと", "もの", "ため",
     "よう", "です", "ます", "でした", "だっ", "から", "まで",
     "ので", "けど", "なの", "なる", "する", "した", "して",
 }
 PARTICLE_ENDINGS = ("は", "が", "を", "に", "へ", "で", "と", "も", "の", "や", "ね", "よ")
+SUFFIXES = ["", "！", "？", "だね", "かも", "なの"]
+
+# デフォルトで発言候補になる言葉
+FIXED_WORDS = ["うに", "きゃべつ", "とげとげ"]
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -76,7 +80,7 @@ async def random_speaker():
         if history_channel is None:
             logger.warning("履歴取得用チャンネルを取得失敗")
             return
-        words = await collect_words(channel, history_channel)
+        words = await collect_words([channel, history_channel])
         message = create_text(words)
     await channel.send(message)
     logger.info("ランダム発言済")
@@ -116,12 +120,13 @@ async def on_message(message):
             color=int(color_code.lstrip("#"), 16),
         )
         await channel.send(embed=embed)
+        return
 
     if re.search(r"喋って|しゃべって|話して|はなして|会話|返事", content):
         words = await collect_words(channels)
         await channel.send(create_text(words))
 
-    if random.random() < 0.4:
+    if random.random() < 0.3:
         return
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
@@ -156,7 +161,7 @@ async def on_message(message):
 
     if re.search(r"なに|何|なんで|なんだ", content):
         await channel.send("なんだろね")
-        if random.random() < 0.5:
+        if random.random() < 0.2:
             return
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
@@ -189,7 +194,8 @@ async def collect_words(channels):
     for channel in channels:
         try:
             async for history_message in channel.history(limit=HISTORY_LIMIT):
-                if history_message.author.bot:
+                if history_message.author.bot \
+                        and history_message.author.id != ALLOWED_BOT_ID:
                     continue
                 words.extend(extract_words(history_message.content))
         except discord.Forbidden:
@@ -225,7 +231,7 @@ def extract_words(text):
 
     words = []
     for chunk in chunks:
-        word = re.sub(r"[^ぁ-んァ-ン一-龥A-Za-z0-9]", "", chunk)
+        word = re.sub(r"[^ぁ-んァ-ン一-龥ーA-Za-z0-9]", "", chunk)
         if not is_valid_word(word):
             continue
         words.append(word)
@@ -273,9 +279,27 @@ def create_text(words):
 
     candidate_words = list(candidates)
     weights = [score_word(word, candidates[word]) for word in candidate_words]
-    word = random.choices(candidate_words, weights=weights, k=1)[0]
-    suffix = random.choice(["", "！", "？", "だね", "かも", "なの"])
-    return word + suffix
+
+    # 単語が2つ以上存在する場合、確率で組み合わせる
+    if len(candidate_words) >= 2 and random.random() < 0.4:
+        first_word = random.choices(candidate_words, weights=weights, k=1)[0]
+        remaining_words = [
+            word for word in candidate_words if word != first_word]
+        remaining_weights = [
+            score_word(word, candidates[word]) for word in remaining_words
+        ]
+        second_word = random.choices(
+            remaining_words,
+            weights=remaining_weights,
+            k=1,
+        )[0]
+        connector = random.choice(CONNECTORS)
+        msg = f"{first_word}{connector}{second_word}"
+    else:
+        msg = random.choices(candidate_words, weights=weights, k=1)[0]
+
+    suffix = random.choice(SUFFIXES)
+    return msg + suffix
 
 
 def score_word(word, frequency):
