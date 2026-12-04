@@ -155,6 +155,24 @@ async def on_message(message):
     if history_channel:
         channels.append(history_channel)
 
+    if content.endswith(("?", "？")):
+        if random.random() < 0.5:
+            reply = "うん"
+        else:
+            reply = "うーん"
+        await channel.send(reply)
+
+    if content.endswith(("よね", "ようね")):
+        if random.random() < 0.5:
+            reply = "ね"
+        elif random.random() < 0.5:
+            reply = "ねー"
+        elif random.random() < 0.5:
+            reply = "うん"
+        else:
+            reply = "うーん"
+        await channel.send(reply)
+
     if re.search(r"色|カラー", content):
         await channel.send("ﾍﾟｯ")
         color_code = create_random_color_code()
