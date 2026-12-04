@@ -151,6 +151,10 @@ async def on_message(message):
         await channel.send("えらい")
         return
 
+    if re.search(r"よしよし|なでなで|撫で", content):
+        await channel.send("ちくちく")
+        return
+
     if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
         if random.random() < 0.5:
             await channel.send("✹")
@@ -175,7 +179,7 @@ async def on_message(message):
         if random.random() < 0.6:
             await channel.send("わかんない")
 
-    if random.random() < 0.7:
+    if random.random() < 0.6:
         words = await collect_words(channels)
         await channel.send(create_text(words))
         return
