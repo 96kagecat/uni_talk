@@ -82,7 +82,7 @@ async def on_message(message):
     content = message.content
     channel = message.channel
 
-    if message.author.bot or channel.id != CHANNEL_ID:
+    if channel.id != CHANNEL_ID:
         return
 
     if random.random() < 0.3:
