@@ -175,11 +175,11 @@ async def on_message(message):
     # await bot.process_commands(message)
 
 
-async def collect_words(*channels):
+async def collect_words(channels):
     """複数チャンネルの履歴から単語らしい文字列を収集する
 
     Args:
-        *channels (discord.abc.Messageable): 履歴を取得するチャンネル
+        channels (list): 履歴を取得するチャンネルのリスト
 
     Returns:
         list[str]: 履歴から抽出した単語のリスト
