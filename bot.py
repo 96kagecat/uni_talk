@@ -46,11 +46,47 @@ STOP_WORDS = {
     for line in STOPWORDS_FILE.read_text(encoding="utf-8").splitlines()
     if line.strip()
 }
-PARTICLE_ENDINGS = (
-    "は", "が", "を", "に", "へ", "で", "と", "も", "の", "や", "ね", "よ", "なん"
+INVALID_STARTS = (
+    "っ", "ッ",
+    "ゃ", "ゅ", "ょ",
+    "ャ", "ュ", "ョ",
+    "ぁ", "ぃ", "ぅ", "ぇ", "ぉ",
+    "ァ", "ィ", "ゥ", "ェ", "ォ",
+    "ゎ", "ヮ",
+    "ゕ", "ゖ", "ヵ", "ヶ",
+    "ー",
+    "ん",
 )
-INVALID_STARTS = ("っ", "ゃ", "ゅ", "ょ", "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ん")
-SUFFIXES = ["", "！", "？", "だね", "かも", "なの"]
+PARTICLE_ENDINGS = (
+    "は",
+    "が",
+    "を",
+    "に",
+    "へ",
+    "で",
+    "と",
+    "も",
+    "の",
+    "や",
+    "ね",
+    "よ",
+)
+SUFFIXES = [
+    "",
+    "！",
+    "！",
+    "？",
+    "？",
+    "ね",
+    "だね",
+    "だよ",
+    "かも",
+    "かな",
+    "かもね",
+    "なの",
+    "みたい",
+    "っぽい",
+]
 
 # デフォルトで発言候補になる言葉
 FIXED_WORDS = ["うに", "きゃべつ", "とげとげ"]
@@ -145,6 +181,10 @@ async def on_message(message):
         await channel.send("おめでとう")
         return
 
+    if re.search(r"ありがと|アリガト|感謝|たすかる", content):
+        await channel.send("えっへん")
+        return
+
     # 全体的な反応率を下げる
     if random.random() < 0.2:
         return
@@ -186,7 +226,7 @@ async def on_message(message):
         if random.random() < 0.6:
             await channel.send("わかんない")
 
-    if random.random() < 0.5:
+    if random.random() < 0.55:
         words = await collect_words(channels)
         await channel.send(create_text(words))
         return
@@ -256,13 +296,13 @@ def extract_words(text):
 
 def is_valid_word(word):
     """単語候補が発言に適しているか判定する"""
-    if word.startswith(INVALID_STARTS):
-        return False
-    if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
-        return False
     if word in STOP_WORDS:
         return False
+    if word.startswith(INVALID_STARTS):
+        return False
     if word.endswith(PARTICLE_ENDINGS):
+        return False
+    if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
         return False
     if word.isdigit():
         return False
