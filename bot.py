@@ -159,6 +159,8 @@ async def on_message(message):
     logger.info("メッセージ受信")
     content = message.content
     channel = message.channel
+    # 基本発言確率
+    probability = 0.6
 
     if channel.id != CHANNEL_ID and channel.id != TEST_CHANNEL_ID:
         return
@@ -170,23 +172,11 @@ async def on_message(message):
         channels.append(history_channel)
 
     if content.endswith(("?", "？")):
-        if random.random() < 0.5:
-            reply = "うん"
-        else:
-            reply = "うーん"
-        await channel.send(reply)
+        await channel.send(random.choice(["うん", "うーん"]))
         probability = 0.8
 
-    if content.endswith(("よね", "ようね")):
-        if random.random() < 0.5:
-            reply = "ね"
-        elif random.random() < 0.5:
-            reply = "ねー"
-        elif random.random() < 0.5:
-            reply = "うん"
-        else:
-            reply = "うーん"
-        await channel.send(reply)
+    if content.endswith(("よね", "ようね", "たね")):
+        await channel.send(random.choice(["ね", "ねー", "うん", "うーん"]))
 
     if re.search(r"色|カラー", content):
         await channel.send("ﾍﾟｯ")
@@ -235,8 +225,12 @@ async def on_message(message):
         await channel.send("ちくちく")
         return
 
+    if content in "✹":
+        await channel.send("なかま")
+        return
+
     if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
-        if random.random() < 0.5:
+        if random.random() < 0.4:
             await channel.send("✹")
             return
         else:
@@ -248,20 +242,19 @@ async def on_message(message):
         await channel.send("ゆるす")
         return
 
-    if re.search(r"こら|コラ", content):
+    if re.search(r"こら|コラ|だめ|ダメ|聞いて|きいて", content):
         await channel.send("？")
 
     if re.search(r"なに|何|なんで|なんだ", content):
         if random.random() < 0.6:
-            await channel.send("なんだろね")
+            await channel.send(random.choice(["なんだろね", "？"]))
             probability = 0.8
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
         if random.random() < 0.6:
-            await channel.send("わかんない")
+            await channel.send(random.choice(["わかる", "わかんない"]))
             probability = 0.8
 
-    probability = 0.6
     if random.random() < probability:
         words = await collect_words(channels)
         await channel.send(create_text(words))
@@ -344,6 +337,8 @@ def is_valid_word(word):
     if word.startswith(INVALID_STARTS):
         return False
     if word.endswith(PARTICLE_ENDINGS):
+        return False
+    if re.match(r"^[はがをにへでともなのやねよ](?=[ァ-ン一-龥])", word):
         return False
     if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH:
         return False
