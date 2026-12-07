@@ -6,11 +6,11 @@ import os
 import random
 import re
 from collections import Counter
-from pathlib import Path
 from contextlib import suppress
+from pathlib import Path
 
-from aiohttp import web
 import discord
+from aiohttp import web
 from discord.ext import commands, tasks
 
 logging.basicConfig(level=logging.INFO)
@@ -29,6 +29,7 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
 MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
 MIN_WORD_LENGTH = int(os.getenv("MIN_WORD_LENGTH", "2"))
 MAX_WORD_FREQUENCY = int(os.getenv("MAX_WORD_FREQUENCY", "3"))
+
 _allowed_bot_id = os.getenv("ALLOWED_BOT_ID")
 ALLOWED_BOT_ID = int(_allowed_bot_id) if _allowed_bot_id else None
 MESSAGES = [
@@ -40,7 +41,7 @@ MESSAGES = [
     "とげとげ",
     "ごはん？",
 ]
-CONNECTORS = ("は", "と", "の", "も", "が")
+CONNECTORS = ("", "は", "と", "の", "も", "が")
 STOP_WORDS = {
     line.strip()
     for line in STOPWORDS_FILE.read_text(encoding="utf-8").splitlines()
@@ -71,10 +72,23 @@ PARTICLE_ENDINGS = (
     "ね",
     "よ",
 )
+PREFIXES = (
+    "おおきい",
+    "ちいさい",
+    "とげとげ",
+    "ふわふわ",
+    "たくさんの",
+    "ちょっとの",
+    "うにの",
+)
 SUFFIXES = [
+    "",
+    "",
     "",
     "！",
     "！",
+    "？",
+    "？",
     "？",
     "？",
     "ね",
@@ -89,7 +103,7 @@ SUFFIXES = [
 ]
 
 # デフォルトで発言候補になる言葉
-FIXED_WORDS = ["うに", "きゃべつ", "とげとげ"]
+FIXED_WORDS = ["うに", "きゃべつ", "とげとげ", "かわいい"]
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -161,6 +175,7 @@ async def on_message(message):
         else:
             reply = "うーん"
         await channel.send(reply)
+        probability = 0.8
 
     if content.endswith(("よね", "ようね")):
         if random.random() < 0.5:
@@ -177,7 +192,7 @@ async def on_message(message):
         await channel.send("ﾍﾟｯ")
         color_code = create_random_color_code()
         embed = discord.Embed(
-            description=color_code,
+            title=color_code,
             color=int(color_code.lstrip("#"), 16),
         )
         await channel.send(embed=embed)
@@ -239,14 +254,24 @@ async def on_message(message):
     if re.search(r"なに|何|なんで|なんだ", content):
         if random.random() < 0.6:
             await channel.send("なんだろね")
+            probability = 0.8
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
         if random.random() < 0.6:
             await channel.send("わかんない")
+            probability = 0.8
 
-    if random.random() < 0.55:
+    probability = 0.6
+    if random.random() < probability:
         words = await collect_words(channels)
         await channel.send(create_text(words))
+
+        if random.random() < 0.1:
+            # 発言後に低確率で追加送信する
+            await asyncio.sleep(1)
+            correction = create_text(words) if words else message
+            await channel.send(random.choice(["やっぱり", "ちがう"]))
+            await channel.send(correction)
         return
 
     # コマンド処理したいときは記載
@@ -374,13 +399,29 @@ def create_text(words):
     candidate_words = list(candidates)
     weights = [score_word(word, candidates[word]) for word in candidate_words]
 
-    # 単語が2つ以上存在する場合、確率で組み合わせる
-    if len(candidate_words) >= 2 and random.random() < 0.4:
-        first_word = random.choices(candidate_words, weights=weights, k=1)[0]
+    # 複数回出現した単語または固定語だけを組み合わせる
+    combination_words = [
+        word for word in candidate_words
+        if candidates[word] >= 2 or word in FIXED_WORDS
+    ]
+    combination_weights = [
+        score_combination_word(word, candidates[word])
+        for word in combination_words
+    ]
+
+    if len(combination_words) >= 2 and random.random() < 0.4:
+        # 単語を2つ組み合わせて発言
+        first_word = random.choices(
+            combination_words,
+            weights=combination_weights,
+            k=1,
+        )[0]
         remaining_words = [
-            word for word in candidate_words if word != first_word]
+            word for word in combination_words if word != first_word
+        ]
         remaining_weights = [
-            score_word(word, candidates[word]) for word in remaining_words
+            score_combination_word(word, candidates[word])
+            for word in remaining_words
         ]
         second_word = random.choices(
             remaining_words,
@@ -390,9 +431,30 @@ def create_text(words):
         connector = random.choice(CONNECTORS)
         msg = f"{first_word}{connector}{second_word}"
     else:
+        # 一つで発言
         msg = random.choices(candidate_words, weights=weights, k=1)[0]
 
+    if random.random() < 0.1:
+        prefix = random.choice(PREFIXES)
+        msg = f"{prefix}{msg}"
+
     return append_suffix(msg)
+
+
+def score_combination_word(word, frequency):
+    """組み合わせ発言用の単語選択重みを計算する
+
+    Args:
+        word (str): 重みを計算する単語
+        frequency (int): 単語の出現回数
+
+    Returns:
+        float: 組み合わせ発言用の選択重み
+    """
+    score = score_word(word, frequency)
+    if re.fullmatch(r"[ぁ-ん]+", word):
+        score *= 0.3
+    return score
 
 
 def score_word(word, frequency):
@@ -418,7 +480,7 @@ def create_random_color_code():
         str: #RRGGBB形式のカラーコード
     """
     color_value = random.randint(0, 0xFFFFFF)
-    return f"#{color_value:06X}"
+    return f"{color_value:06X}"
 
 
 async def health_check(request):
