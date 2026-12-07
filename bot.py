@@ -71,6 +71,7 @@ PARTICLE_ENDINGS = (
     "や",
     "ね",
     "よ",
+    "てみ",
 )
 PREFIXES = (
     "おおきい",
@@ -248,7 +249,7 @@ async def on_message(message):
 
     if re.search(r"なに|何|なんで|なんだ", content):
         if random.random() < 0.4:
-            await channel.send(random.choice("なんだろね"))
+            await channel.send("なんだろね")
         probability = 0.8
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
