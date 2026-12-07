@@ -171,13 +171,6 @@ async def on_message(message):
     if history_channel:
         channels.append(history_channel)
 
-    if content.endswith(("?", "？")):
-        await channel.send(random.choice(["うん", "うーん"]))
-        probability = 0.8
-
-    if content.endswith(("よね", "ようね", "たね")):
-        await channel.send(random.choice(["ね", "ねー", "うん", "うーん"]))
-
     if re.search(r"色|カラー", content):
         await channel.send("ﾍﾟｯ")
         color_code = create_random_color_code()
@@ -188,7 +181,7 @@ async def on_message(message):
         await channel.send(embed=embed)
         return
 
-    if re.search(r"喋って|しゃべって|話して|話す|はなして|会話|返事", content):
+    if re.search(r"喋って|しゃべって|話して|話す|はなして|会話|返事|教えて", content):
         words = await collect_words(channels)
         await channel.send(create_text(words))
 
@@ -212,6 +205,13 @@ async def on_message(message):
     if random.random() < 0.2:
         return
 
+    if content.endswith(("よね", "ようね", "たね")):
+        await channel.send(random.choice(["ね", "ねー", "うん", "うーん"]))
+
+    if content.endswith(("?", "？")):
+        await channel.send(random.choice(["うん", "うーん"]))
+        probability = 0.8
+
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
         await channel.send("えへへ")
         if random.random() < 0.5:
@@ -234,7 +234,7 @@ async def on_message(message):
             await channel.send("✹")
             return
         else:
-            await channel.send("うにだよ")
+            await channel.send(random.choice(["うにだよ", "うに"]))
             if random.random() < 0.5:
                 return
 
@@ -261,7 +261,7 @@ async def on_message(message):
 
         if random.random() < 0.1:
             # 発言後に低確率で追加送信する
-            await asyncio.sleep(1)
+            await asyncio.sleep(2)
             correction = create_text(words) if words else message
             await channel.send(random.choice(["やっぱり", "ちがう"]))
             await channel.send(correction)
