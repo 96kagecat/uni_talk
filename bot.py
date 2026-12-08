@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import os
 import random
 import re
 from contextlib import suppress
@@ -10,20 +9,22 @@ from contextlib import suppress
 import discord
 from aiohttp import web
 from discord.ext import commands, tasks
-from history import ALLOWED_BOT_ID, collect_words
+
+from config import (
+    ALLOWED_BOT_ID,
+    CHANNEL_ID,
+    HISTORY_CHANNEL_ID,
+    INTERVAL_SECONDS,
+    PORT,
+    RATE_LIMIT_COOLDOWN,
+    TEST_CHANNEL_ID,
+    TOKEN,
+)
+from history import collect_words
 from text_generator import MESSAGES, create_text
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-TOKEN = os.environ["DISCORD_BOT_TOKEN"]
-CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
-# 動作確認用のチャンネル
-TEST_CHANNEL_ID = 1183223236905943070
-HISTORY_CHANNEL_ID = int(os.environ["HISTORY_CHANNEL_ID"])
-INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
-# エラー時にメッセージを停止する時間
-RATE_LIMIT_COOLDOWN = 120
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -38,7 +39,7 @@ async def on_ready():
         random_speaker.start()
 
 
-@tasks.loop(seconds=60)
+@tasks.loop(seconds=INTERVAL_SECONDS)
 async def random_speaker():
     """ランダム発言"""
     if random.random() < 0.7:
@@ -266,7 +267,7 @@ async def health_check(request):
 
 async def start_http_server():
     """Render向けのHTTPサーバーを起動する"""
-    port = int(os.getenv("PORT", "10000"))
+    port = PORT
     app = web.Application()
     app.router.add_get("/", health_check)
     app.router.add_get("/health", health_check)

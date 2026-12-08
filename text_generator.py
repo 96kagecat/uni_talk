@@ -1,51 +1,27 @@
 """履歴の単語からBotの発言を生成する処理"""
 
-import os
 import random
 import re
 from collections import Counter
-from pathlib import Path
 
-
-BASE_DIR = Path(__file__).resolve().parent
-STOPWORDS_FILE = BASE_DIR / "stopwords.txt"
-MIN_WORD_LENGTH = int(os.getenv("MIN_WORD_LENGTH", "2"))
-MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
-MAX_WORD_FREQUENCY = int(os.getenv("MAX_WORD_FREQUENCY", "3"))
-
-MESSAGES = [
-    "きゃべつおいしい",
-    "いいことありそう",
-    "げんきだよ",
-    "ごろん",
-    "ねてる",
-    "とげとげ",
-    "ごはん？",
-]
-CONNECTORS = ("", "は", "と", "の", "も", "が")
+from config import (
+    CONNECTORS,
+    FIXED_WORDS,
+    INVALID_STARTS,
+    MESSAGES,
+    MAX_WORD_FREQUENCY,
+    MAX_WORD_LENGTH,
+    MIN_WORD_LENGTH,
+    PARTICLE_ENDINGS,
+    PREFIXES,
+    STOPWORDS_FILE,
+    SUFFIXES,
+)
 STOP_WORDS = {
     line.strip()
     for line in STOPWORDS_FILE.read_text(encoding="utf-8").splitlines()
     if line.strip()
 }
-INVALID_STARTS = (
-    "っ", "ッ", "ゃ", "ゅ", "ょ", "ャ", "ュ", "ョ",
-    "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ァ", "ィ", "ゥ", "ェ", "ォ",
-    "ゎ", "ヮ", "ゕ", "ゖ", "ヵ", "ヶ", "ー", "ん",
-)
-PARTICLE_ENDINGS = (
-    "は", "が", "を", "に", "へ", "で", "と", "も", "の", "や",
-    "ね", "よ", "てみ",
-)
-PREFIXES = (
-    "おおきい", "ちいさい", "とげとげ", "ふわふわ", "たくさんの",
-    "ちょっとの", "うにの",
-)
-SUFFIXES = [
-    "", "", "", "！", "！", "？", "？", "？", "？", "ね", "だね",
-    "だよ", "かも", "かな", "かもね", "なの", "みたい", "っぽい",
-]
-FIXED_WORDS = ["うに", "きゃべつ", "とげとげ", "かわいい"]
 
 
 def extract_words(text):

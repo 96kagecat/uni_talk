@@ -2,21 +2,19 @@
 
 import asyncio
 import logging
-import os
 
 import discord
 
+from config import (
+    ALLOWED_BOT_ID,
+    HISTORY_CACHE_SECONDS,
+    HISTORY_LIMIT,
+    HISTORY_RATE_LIMIT_COOLDOWN,
+)
 from text_generator import extract_words
 
 
 logger = logging.getLogger(__name__)
-ALLOWED_BOT_ID_VALUE = os.getenv("ALLOWED_BOT_ID")
-ALLOWED_BOT_ID = int(ALLOWED_BOT_ID_VALUE) if ALLOWED_BOT_ID_VALUE else None
-HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
-# 取得した過去メッセージの単語を何秒間再利用するか
-HISTORY_CACHE_SECONDS = 300
-# 履歴取得で429が発生した場合の既定の再試行待機時間
-HISTORY_RATE_LIMIT_COOLDOWN = 300
 _history_lock = asyncio.Lock()
 _history_cache = {}
 _history_rate_limit_until = {}
