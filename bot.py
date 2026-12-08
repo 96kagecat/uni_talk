@@ -29,6 +29,10 @@ HISTORY_LIMIT = int(os.getenv("HISTORY_LIMIT", "100"))
 MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
 MIN_WORD_LENGTH = int(os.getenv("MIN_WORD_LENGTH", "2"))
 MAX_WORD_FREQUENCY = int(os.getenv("MAX_WORD_FREQUENCY", "3"))
+# エラー時にメッセージを停止する時間
+RATE_LIMIT_COOLDOWN = 120
+# 取得した過去メッセージの単語を何秒間再利用するか
+HISTORY_CACHE_SECONDS = 300
 
 _allowed_bot_id = os.getenv("ALLOWED_BOT_ID")
 ALLOWED_BOT_ID = int(_allowed_bot_id) if _allowed_bot_id else None
@@ -140,8 +144,8 @@ async def random_speaker():
             return
         words = await collect_words([channel, history_channel])
         message = create_text(words)
-    await channel.send(message)
-    logger.info("ランダム発言済")
+    if await safe_send(channel, message):
+        logger.info("ランダム発言済")
 
 
 @random_speaker.before_loop
@@ -174,29 +178,30 @@ async def on_message(message):
 
     # 確定で反応させるもの
     if re.search(r"色|カラー", content):
-        await channel.send("ﾍﾟｯ")
+        if not await safe_send(channel, "ﾍﾟｯ"):
+            return
         color_code = create_random_color_code()
         embed = discord.Embed(
             title=color_code,
             color=int(color_code.lstrip("#"), 16),
         )
-        await channel.send(embed=embed)
+        await safe_send(channel, embed=embed)
         return
 
     if re.search(r"キャベツ|きゃべつ", content):
-        await channel.send("きゃべつおいしい")
+        await safe_send(channel, "きゃべつおいしい")
         return
 
     if re.search(r"レタス|れたす", content):
-        await channel.send("きゃべつがいい")
+        await safe_send(channel, "きゃべつがいい")
         return
 
     if re.search(r"おめでとう|おいわい|祝|勝", content):
-        await channel.send("おめでとう")
+        await safe_send(channel, "おめでとう")
         return
 
     if re.search(r"ありがと|アリガト|感謝|たすかる", content):
-        await channel.send("えっへん")
+        await safe_send(channel, "えっへん")
         return
 
     # 全体的な反応率を下げる
@@ -204,73 +209,129 @@ async def on_message(message):
         return
 
     if content.endswith(("よね", "ようね", "たね")):
-        await channel.send(random.choice(["ね", "ねー", "うん", "うーん"]))
+        await safe_send(
+            channel,
+            random.choice(["ね", "ねー", "うん", "うーん"]),
+        )
 
     if content.endswith(("?", "？")):
-        await channel.send(random.choice(["うん", "うーん"]))
+        await safe_send(channel, random.choice(["うん", "うーん"]))
         probability = 0.8
 
     if re.search(r"喋って|しゃべって|話して|話す|はなして|会話|返事|教えて|言って", content):
         words = await collect_words(channels)
-        await channel.send(create_text(words))
+        await safe_send(channel, create_text(words))
+        return
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
-        await channel.send("えへへ")
+        await safe_send(channel, "えへへ")
         if random.random() < 0.5:
             return
 
     if re.search(r"褒め|ほめ|慰め|なぐさめ|励まし|はげまし", content):
-        await channel.send("えらい")
+        await safe_send(channel, "えらい")
         return
 
     if re.search(r"よしよし|なでなで|撫で", content):
-        await channel.send("ちくちく")
+        await safe_send(channel, "ちくちく")
         return
 
     if content in "✹":
-        await channel.send("なかま")
+        await safe_send(channel, "なかま")
         return
 
     if re.search(r"あなた|貴方|きみ|君|お前|おまえ|うに|ウニ|雲丹", content):
         if random.random() < 0.4:
-            await channel.send("✹")
+            await safe_send(channel, "✹")
             return
         else:
-            await channel.send(random.choice(["うにだよ", "うに"]))
+            await safe_send(
+                channel,
+                random.choice(["うにだよ", "うに"]),
+            )
             if random.random() < 0.5:
                 return
 
     if re.search(r"ごめん|ゴメン", content):
-        await channel.send("ゆるす")
+        await safe_send(channel, "ゆるす")
         return
 
     if re.search(r"こら|コラ|だめ|ダメ|聞いて|きいて", content):
-        await channel.send("？")
+        await safe_send(channel, "？")
 
     if re.search(r"なに|何|なんで|なんだ", content):
         if random.random() < 0.4:
-            await channel.send("なんだろね")
+            await safe_send(channel, "なんだろね")
         probability = 0.8
 
     if re.search(r"わからん|わかる|わからない|分からん|分かる|分からない", content):
         if random.random() < 0.6:
-            await channel.send(random.choice(["わかる", "わかんない"]))
+            await safe_send(
+                channel,
+                random.choice(["わかる", "わかんない"]),
+            )
             probability = 0.8
 
     if random.random() < probability:
         words = await collect_words(channels)
-        await channel.send(create_text(words))
+        if not await safe_send(channel, create_text(words)):
+            return
 
         if random.random() < 0.1:
             # 発言後に低確率で追加送信する
             await asyncio.sleep(2)
             correction = create_text(words) if words else message
-            await channel.send(random.choice(["やっぱり", "ちがう"]))
-            await channel.send(correction)
+            prefix = random.choice(["やっぱり", "ちがう"])
+            await safe_send(channel, f"{prefix}\n{correction}")
         return
 
     # コマンド処理したいときは記載
     # await bot.process_commands(message)
+
+
+_rate_limit_until = 0.0
+_send_lock = asyncio.Lock()
+_history_lock = asyncio.Lock()
+_history_cache = {}
+
+
+async def safe_send(channel, content=None, **kwargs):
+    """レート制限中の送信を抑制する
+
+    Args:
+        channel (discord.abc.Messageable): 送信先チャンネル
+        content (str | None): 送信する本文
+        **kwargs: Discordの送信オプション
+
+    Returns:
+        bool: 送信できた場合はTrue、抑制または失敗した場合はFalse
+    """
+    global _rate_limit_until
+
+    loop = asyncio.get_running_loop()
+    async with _send_lock:
+        now = loop.time()
+        if now < _rate_limit_until:
+            logger.warning("レート制限中のため送信をスキップする")
+            return False
+
+        try:
+            await channel.send(content, **kwargs)
+        except discord.HTTPException as error:
+            if error.status == 429:
+                retry_after = getattr(error, "retry_after", None)
+                if retry_after is None:
+                    retry_after = RATE_LIMIT_COOLDOWN
+                _rate_limit_until = loop.time() + retry_after
+                logger.warning(
+                    "429発生。%.1f秒間、メッセージ送信を停止する",
+                    retry_after,
+                )
+            else:
+                logger.warning("メッセージ送信に失敗: %s", error)
+            return False
+
+    return True
 
 
 async def collect_words(channels):
@@ -282,28 +343,64 @@ async def collect_words(channels):
     Returns:
         list[str]: 履歴から抽出した単語のリスト
     """
-    words = []
+    unique_channels = {
+        channel.id: channel
+        for channel in channels
+    }
+    cache_key = tuple(sorted(unique_channels))
+    now = asyncio.get_running_loop().time()
 
-    for channel in channels:
-        try:
-            async for history_message in channel.history(limit=HISTORY_LIMIT):
-                if history_message.author.bot \
-                        and history_message.author.id != ALLOWED_BOT_ID:
-                    continue
-                words.extend(extract_words(history_message.content))
-        except discord.Forbidden:
-            logger.warning(
-                "メッセージ履歴を取得する権限がない: channel=%s",
-                channel.id,
-            )
-        except discord.HTTPException as error:
-            logger.warning(
-                "メッセージ履歴の取得に失敗: channel=%s error=%s",
-                channel.id,
-                error,
-            )
+    cached = _history_cache.get(cache_key)
+    if cached and now - cached["updated_at"] < HISTORY_CACHE_SECONDS:
+        logger.info("履歴キャッシュを使用: channels=%s", cache_key)
+        return cached["words"].copy()
 
-    return words
+    async with _history_lock:
+        now = asyncio.get_running_loop().time()
+        cached = _history_cache.get(cache_key)
+        if cached and now - cached["updated_at"] < HISTORY_CACHE_SECONDS:
+            logger.info("履歴キャッシュを使用: channels=%s", cache_key)
+            return cached["words"].copy()
+
+        words = []
+        failed = False
+        for channel in unique_channels.values():
+            try:
+                async for history_message in channel.history(
+                    limit=HISTORY_LIMIT,
+                ):
+                    if (
+                        history_message.author.bot
+                        and history_message.author.id != ALLOWED_BOT_ID
+                    ):
+                        continue
+                    words.extend(extract_words(history_message.content))
+            except discord.Forbidden:
+                failed = True
+                logger.warning(
+                    "メッセージ履歴を取得する権限がない: channel=%s",
+                    channel.id,
+                )
+            except discord.HTTPException as error:
+                failed = True
+                logger.warning(
+                    "メッセージ履歴の取得に失敗: channel=%s error=%s",
+                    channel.id,
+                    error,
+                )
+
+        if failed and cached:
+            logger.info(
+                "履歴取得失敗のため古いキャッシュを使用: channels=%s",
+                cache_key,
+            )
+            return cached["words"].copy()
+
+        _history_cache[cache_key] = {
+            "updated_at": asyncio.get_running_loop().time(),
+            "words": words.copy(),
+        }
+        return words
 
 
 def extract_words(text):
