@@ -18,8 +18,8 @@ HISTORY_CACHE_SECONDS = 300
 HISTORY_RATE_LIMIT_COOLDOWN = 300
 
 # 単語抽出の設定
-MAX_WORD_LENGTH = int(os.getenv("MAX_WORD_LENGTH", "6"))
-MIN_WORD_LENGTH = int(os.getenv("MIN_WORD_LENGTH", "2"))
+MAX_WORD_LENGTH = 10  # 最大文字数
+MIN_WORD_LENGTH = 2  # 最小文字数
 MAX_WORD_FREQUENCY = int(os.getenv("MAX_WORD_FREQUENCY", "3"))
 
 # Botの履歴読み込みを許可するBot ID

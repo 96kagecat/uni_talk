@@ -1,54 +1,115 @@
-# Discordランダム発言Bot
+# DiscordおしゃべりBot
 
-Renderの無料Web Serviceで動かすための最小構成。
+GitHub Actionsで定期的に起動するおしゃべりDiscord Bot。個人用。
 
-## 環境変数
+## 構成
 
-- `DISCORD_BOT_TOKEN`: Discord Developer Portalで取得したBot Token
-- `DISCORD_CHANNEL_ID`: 発言先チャンネルのID
-- `HISTORY_CHANNEL_ID`: 履歴を読み取るチャンネルのID
-- `INTERVAL_SECONDS`: 乱数判定の間隔（省略時は60秒）
-- `SPEAK_PROBABILITY`: 発言確率（0.0〜1.0、省略時は0.2）
-- `HISTORY_LIMIT`: 単語抽出する履歴件数（省略時は100件）
-- `MAX_WORD_LENGTH`: 抽出候補の最大文字数（省略時は6文字）
-- `MIN_WORD_LENGTH`: 抽出候補の最小文字数（省略時は2文字）
-- `MAX_WORD_FREQUENCY`: 同じ単語を選択確率へ反映する最大回数（省略時は3回）
-- `ALLOWED_BOT_ID`: 反応を許可するBotのID（任意）
+- `bot.py`: Discordイベント、定期発言、起動処理
+- `config.py`: 環境変数と定数
+- `history.py`: Discord履歴の取得、キャッシュ、429対策
+- `text_generator.py`: 単語抽出と発言生成
+- `stopwords.txt`: 発言候補から除外する単語
+- `requirements.txt`: Python依存ライブラリ
 
-`PORT`はRenderが自動設定するため、通常は設定不要。
+## GitHub Actionsでの起動
+
+Workflowファイルはリポジトリルートの次の場所に置く。
+
+```text
+.github/workflows/keep-bot-alive.yml
+```
+
+Workflowの実行環境は毎回新しく作られるため、Pythonと依存ライブラリは起動ごとに準備される。
+
+### 実行タイミング
+
+```yaml
+on:
+  schedule:
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+```
+
+- `schedule`: UTC基準で5時間ごとに自動起動
+- `workflow_dispatch`: GitHub Actions画面から手動起動
+
+`timeout-minutes: 298` を指定すると、1回の実行は最大4時間58分で終了する。5時間ごとの起動と組み合わせ、次の起動まで約2分空ける構成になる。
+
+GitHub Actionsの実行遅延や無料枠の制限があるため、完全な常駐サービスではない。手動起動と自動起動が重なるとBotが複数起動するため、Workflowには次の重複実行防止設定を追加している。
+
+```yaml
+concurrency:
+  group: discord-random-bot
+  cancel-in-progress: true
+```
+
+### 起動コマンド
+
+```yaml
+- name: Install dependencies
+  working-directory: tool/discord_random_bot
+  run: |
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+
+- name: Run Bot
+  working-directory: tool/discord_random_bot
+  env:
+    ALLOWED_BOT_ID: ${{ secrets.ALLOWED_BOT_ID }}
+    DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+    DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+    HISTORY_CHANNEL_ID: ${{ secrets.HISTORY_CHANNEL_ID }}
+    INTERVAL_SECONDS: ${{ secrets.INTERVAL_SECONDS }}
+  run: python bot.py
+```
+
+## GitHub Secrets
+
+GitHubリポジトリの `Settings > Secrets and variables > Actions` から登録する。
+
+| Secret名 | 内容 | 必須 |
+| --- | --- | --- |
+| `DISCORD_BOT_TOKEN` | Discord Developer PortalのBot Token | 必須 |
+| `DISCORD_CHANNEL_ID` | 発言先チャンネルのID | 必須 |
+| `HISTORY_CHANNEL_ID` | 履歴を読み取るチャンネルのID | 必須 |
+| `INTERVAL_SECONDS` | 定期発言処理の間隔（例: `14400`） | 任意 |
+| `MAX_WORD_FREQUENCY` | 頻度を反映する最大回数 | 任意 |
+| `HISTORY_LIMIT` | 取得する履歴件数 | 任意 |
+| `ALLOWED_BOT_ID` | 反応を許可するBotのID | 任意 |
+
+Workflowで渡していない任意の値は、`config.py` のデフォルト値が使われる。TokenやチャンネルIDをソースコードへ直接書き込まないこと。
 
 ## ローカル実行
 
+PowerShellでは、Botのディレクトリをカレントディレクトリにして実行する。
+
 ```powershell
-pip install -r requirements.txt
-$env:DISCORD_BOT_TOKEN="Botのトークン"
-$env:DISCORD_CHANNEL_ID="123456789012345678"
-$env:HISTORY_CHANNEL_ID="234567890123456789"
+Set-Location tool/discord_random_bot
+python -m pip install -r requirements.txt
+$env:DISCORD_BOT_TOKEN = "Botのトークン"
+$env:DISCORD_CHANNEL_ID = "123456789012345678"
+$env:HISTORY_CHANNEL_ID = "234567890123456789"
+$env:INTERVAL_SECONDS = "14400"
 python bot.py
 ```
 
-## Render設定
+## Discordの権限
 
-- Service Type: Web Service
-- Build Command: `pip install -r requirements.txt`
-- Start Command: `python bot.py`
-
-Discord Developer Portalでは、Botをサーバーへ招待する。発言先チャンネルには次の権限を付与する。
+Botをサーバーへ招待し、発言先チャンネルに次の権限を付与する。
 
 - View Channel
 - Send Messages
 - Read Message History
 
-履歴取得専用チャンネルにも、次の権限を付与する。
+履歴取得専用チャンネルには、次の権限を付与する。
 
 - View Channel
 - Read Message History
 
-履歴取得専用チャンネルからは読み取りだけを行い、Botは発言しない。メッセージ本文の取得には、Discord Developer Portalの`Message Content Intent`も必要。
+メッセージ本文の取得には、Discord Developer Portalの `Message Content Intent` も必要。`ALLOWED_BOT_ID`を設定すると、そのIDのBotだけに反応する。未設定の場合はBotのメッセージを無視する。
 
-`ALLOWED_BOT_ID`を設定すると、そのIDのBotだけに反応する。未設定の場合は、すべてのBotのメッセージを無視する。
+## 発言生成
 
-履歴を助詞・句読点などで分割し、`MIN_WORD_LENGTH`未満または`MAX_WORD_LENGTH`を超える候補を除外する。「です」「ます」などの除外語、助詞で終わる候補、URL・数字・記号だけの候補も除外する。履歴由来の単語に固定辞書を混ぜ、候補の長さ・文字種・出現回数に応じた重みでランダムに選んで発言する。
-形態素解析ライブラリは使用しないため、メモリ使用量を抑えられる。
+履歴を助詞・句読点などで分割し、2桁未満または10桁を超える候補を除外する。除外語、助詞で終わる候補、URL・数字・記号だけの候補も除外する。
 
-スリープ中はBotとランダム発言処理も停止する。
+履歴由来の単語に固定辞書を混ぜ、候補の長さ・文字種・出現回数に応じた重みでランダムに選んで発言する。履歴取得結果はキャッシュし、Discord APIの429発生時は一定時間再取得を停止してキャッシュを利用する。
