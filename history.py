@@ -34,20 +34,20 @@ async def collect_words(channels):
     now = asyncio.get_running_loop().time()
     cached = _history_cache.get(cache_key)
     if cached and now - cached["updated_at"] < HISTORY_CACHE_SECONDS:
-        logger.info("履歴キャッシュを使用: channels=%s", cache_key)
+        logger.info("履歴キャッシュを使用")
         return cached["words"].copy()
     if now < _history_rate_limit_until.get(cache_key, 0.0):
-        logger.warning("履歴取得の429クールダウン中: channels=%s", cache_key)
+        logger.warning("履歴取得の429クールダウン中")
         return cached["words"].copy() if cached else []
 
     async with _history_lock:
         now = asyncio.get_running_loop().time()
         cached = _history_cache.get(cache_key)
         if cached and now - cached["updated_at"] < HISTORY_CACHE_SECONDS:
-            logger.info("履歴キャッシュを使用: channels=%s", cache_key)
+            logger.info("履歴キャッシュを使用")
             return cached["words"].copy()
         if now < _history_rate_limit_until.get(cache_key, 0.0):
-            logger.warning("履歴取得の429クールダウン中: channels=%s", cache_key)
+            logger.warning("履歴取得の429クールダウン中")
             return cached["words"].copy() if cached else []
 
         words = []
@@ -63,10 +63,7 @@ async def collect_words(channels):
                     words.extend(extract_words(history_message.content))
             except discord.Forbidden:
                 failed = True
-                logger.warning(
-                    "メッセージ履歴を取得する権限がない: channel=%s",
-                    channel.id,
-                )
+                logger.warning("メッセージ履歴を取得する権限がない")
             except discord.HTTPException as error:
                 failed = True
                 if error.status == 429:
@@ -80,21 +77,21 @@ async def collect_words(channels):
                         asyncio.get_running_loop().time() + retry_after
                     )
                     logger.warning(
-                        "履歴取得で429。%.1f秒間再取得を停止: channels=%s",
+                        "履歴取得で429。%.1f秒間再取得を停止",
                         retry_after,
                         cache_key,
                     )
                     break
                 else:
                     logger.warning(
-                        "メッセージ履歴の取得に失敗: channel=%s error=%s",
+                        "メッセージ履歴の取得に失敗: error=%s",
                         channel.id,
                         error,
                     )
 
         if failed and cached:
             logger.info(
-                "履歴取得失敗のため古いキャッシュを使用: channels=%s",
+                "履歴取得失敗のため古いキャッシュを使用",
                 cache_key,
             )
             return cached["words"].copy()
