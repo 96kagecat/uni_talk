@@ -1,5 +1,9 @@
 name: Keep Bot Alive
 
+concurrency:
+  group: discord-random-bot
+  cancel-in-progress: true
+  
 on:
   schedule:
     # 5時間ごとに自動起動（UTC基準）
