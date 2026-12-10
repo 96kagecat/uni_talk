@@ -83,7 +83,10 @@ async def on_message(message):
     # 基本発言確率
     probability = 0.6
 
-    if channel.id != CHANNEL_ID and channel.id != TEST_CHANNEL_ID:
+    allowed_channel_ids = {CHANNEL_ID}
+    if TEST_CHANNEL_ID is not None:
+        allowed_channel_ids.add(TEST_CHANNEL_ID)
+    if channel.id not in allowed_channel_ids:
         return
 
     # 履歴を読み込むチャンネルの設定

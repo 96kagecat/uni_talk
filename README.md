@@ -59,6 +59,7 @@ concurrency:
     DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
     DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
     HISTORY_CHANNEL_ID: ${{ secrets.HISTORY_CHANNEL_ID }}
+    TEST_CHANNEL_ID: ${{ secrets.TEST_CHANNEL_ID }}
     INTERVAL_SECONDS: ${{ secrets.INTERVAL_SECONDS }}
   run: python bot.py
 ```
@@ -72,6 +73,7 @@ GitHubリポジトリの `Settings > Secrets and variables > Actions` から登�
 | `DISCORD_BOT_TOKEN` | Discord Developer PortalのBot Token | 必須 |
 | `DISCORD_CHANNEL_ID` | 発言先チャンネルのID | 必須 |
 | `HISTORY_CHANNEL_ID` | 履歴を読み取るチャンネルのID | 必須 |
+| `TEST_CHANNEL_ID` | 動作確認用チャンネルのID。未設定時は無効 | 任意 |
 | `INTERVAL_SECONDS` | 定期発言処理の間隔（例: `14400`） | 任意 |
 | `MAX_WORD_FREQUENCY` | 頻度を反映する最大回数 | 任意 |
 | `HISTORY_LIMIT` | 取得する履歴件数 | 任意 |
@@ -113,15 +115,3 @@ Botをサーバーへ招待し、発言先チャンネルに次の権限を付�
 履歴を助詞・句読点などで分割し、2桁未満または10桁を超える候補を除外する。除外語、助詞で終わる候補、URL・数字・記号だけの候補も除外する。
 
 履歴由来の単語に固定辞書を混ぜ、候補の長さ・文字種・出現回数に応じた重みでランダムに選んで発言する。履歴取得結果はキャッシュし、Discord APIの429発生時は一定時間再取得を停止してキャッシュを利用する。
-
-## 著作権・利用条件
-
-- 本リポジトリのソースコード、サイトの構成、文章、デザインなどの著作権は、作者に帰属します。
-- 本ソースコードは、無断でのコピー、転載、改変、再配布、販売を禁止します。
-- 本リポジトリ個人で利用するためのbotの為、コードの無断使用を禁じます。
-
-## 更新日
-
-2026年12月10日
-
-© 2026 カゲネコ. All Rights Reserved.

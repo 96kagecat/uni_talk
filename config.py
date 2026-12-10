@@ -8,8 +8,9 @@ TOKEN = os.environ["DISCORD_BOT_TOKEN"]
 CHANNEL_ID = int(os.environ["DISCORD_CHANNEL_ID"])
 HISTORY_CHANNEL_ID = int(os.environ["HISTORY_CHANNEL_ID"])
 
-# 動作確認用のチャンネル
-TEST_CHANNEL_ID = 1183223236905943070
+# 動作確認用のチャンネル（未設定時は無効）
+_test_channel_id = os.getenv("TEST_CHANNEL_ID")
+TEST_CHANNEL_ID = int(_test_channel_id) if _test_channel_id else None
 
 # 定期発言と履歴取得の設定
 INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "60"))
