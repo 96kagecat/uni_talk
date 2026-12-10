@@ -38,5 +38,4 @@ jobs:
           DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
           HISTORY_CHANNEL_ID: ${{ secrets.HISTORY_CHANNEL_ID }}
           INTERVAL_SECONDS: ${{ secrets.INTERVAL_SECONDS }}
-          MAX_WORD_LENGTH: ${{ secrets.MAX_WORD_LENGTH }}
         run: python bot.py
