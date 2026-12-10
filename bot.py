@@ -34,7 +34,7 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     """Discordへの接続完了時にログを出力する"""
-    logger.info("ログイン完了: %s (%s)", bot.user)
+    logger.info("ログイン完了: %s", bot.user)
     if not random_speaker.is_running():
         random_speaker.start()
 

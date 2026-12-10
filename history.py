@@ -79,20 +79,17 @@ async def collect_words(channels):
                     logger.warning(
                         "履歴取得で429。%.1f秒間再取得を停止",
                         retry_after,
-                        cache_key,
                     )
                     break
                 else:
                     logger.warning(
                         "メッセージ履歴の取得に失敗: error=%s",
-                        channel.id,
                         error,
                     )
 
         if failed and cached:
             logger.info(
                 "履歴取得失敗のため古いキャッシュを使用",
-                cache_key,
             )
             return cached["words"].copy()
 
