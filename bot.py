@@ -19,6 +19,7 @@ from config import (
     RATE_LIMIT_COOLDOWN,
     TEST_CHANNEL_ID,
     TOKEN,
+    LEAFY_GREEN_EMOJI_NAME,
 )
 from history import collect_words
 from text_generator import MESSAGES, create_text
@@ -71,6 +72,29 @@ async def before_random_speaker():
 
 
 @bot.event
+async def on_raw_reaction_add(payload):
+    """leafy_greenのリアクションに反応する"""
+    if payload.member and payload.member.bot:
+        return
+    if bot.user is not None and payload.user_id == bot.user.id:
+        return
+
+    allowed_channel_ids = {CHANNEL_ID}
+    if TEST_CHANNEL_ID is not None:
+        allowed_channel_ids.add(TEST_CHANNEL_ID)
+    if payload.channel_id not in allowed_channel_ids:
+        return
+
+    if payload.emoji.name != LEAFY_GREEN_EMOJI_NAME:
+        return
+
+    channel = bot.get_channel(payload.channel_id)
+    if channel is not None:
+        await asyncio.sleep(5)
+        await safe_send(channel, "むしゃむしゃ")
+
+
+@bot.event
 async def on_message(message):
     """メッセージ受信時に内容に応じて返答する"""
     if message.author.bot:
@@ -94,6 +118,14 @@ async def on_message(message):
     history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
     if history_channel:
         channels.append(history_channel)
+
+    # leafy_greenのカスタム絵文字に反応する
+    if re.search(
+        rf"<a?:{re.escape(LEAFY_GREEN_EMOJI_NAME)}:\d+>",
+        content,
+    ):
+        await safe_send(channel, "むしゃむしゃ")
+        return
 
     # 確定で反応させるもの
     if re.search(r"色|カラー", content):
