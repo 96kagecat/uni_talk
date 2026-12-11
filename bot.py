@@ -32,12 +32,68 @@ intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 
+class GrowthState:
+    """Botの一時的な育成状態を管理する"""
+
+    def __init__(self):
+        self.fullness = random.randint(20, 80)
+        self.mood = random.randint(20, 80)
+
+    def feed(self, amount=10):
+        """食事によって満腹度と機嫌を上げる
+
+        Args:
+            amount (int): 増加させる満腹度
+        """
+        self.fullness = min(self.fullness + amount, 100)
+        self.mood = min(self.mood + max(amount // 2, 1), 100)
+
+    def decay(self):
+        """時間経過によって満腹度と機嫌を少し下げる"""
+        self.fullness = max(self.fullness - 1, 0)
+        if self.fullness < 20:
+            self.mood = max(self.mood - 2, 0)
+
+    def feeding_text(self):
+        """食後の満腹度と機嫌に応じた反応を返す
+
+        Returns:
+            str: 食後の反応
+        """
+        if self.fullness >= 90:
+            return random.choice(["むしゃむしゃ", "もうおなかいっぱい", "げふ"])
+        if self.mood < 30:
+            return random.choice(["むしゃむしゃ……", "ちょっとげんき", "ふきげん"])
+        return random.choice(["むしゃむしゃ", "おいしい", "もっとたべたい"])
+
+    def condition_text(self):
+        """満腹度と機嫌に応じた現在の反応を返す
+
+        Returns:
+            str | None: 特別な状態であれば反応、通常時はNone
+        """
+        if self.fullness <= 10:
+            return random.choice(["おなかすいた", "きゃべつ", "なにかたべたい"])
+        if self.mood <= 15:
+            return random.choice(["ふきげん", "ちくちく", "ふんふん"])
+        if self.fullness >= 95:
+            return "もうおなかいっぱい"
+        if self.mood >= 90:
+            return random.choice(["ごきげん", "えへへ", "むしゃむしゃ"])
+        return None
+
+
+growth_state = GrowthState()
+
+
 @bot.event
 async def on_ready():
     """Discordへの接続完了時にログを出力する"""
     logger.info("ログイン完了: %s", bot.user)
     if not random_speaker.is_running():
         random_speaker.start()
+    if not growth_decay.is_running():
+        growth_decay.start()
 
 
 @tasks.loop(seconds=INTERVAL_SECONDS)
@@ -52,7 +108,10 @@ async def random_speaker():
         logger.warning("チャンネルを取得失敗")
         return
 
-    if random.random() < 0.3:
+    condition_message = growth_state.condition_text()
+    if condition_message is not None and random.random() < 0.7:
+        message = condition_message
+    elif random.random() < 0.3:
         message = random.choice(MESSAGES)
     else:
         history_channel = bot.get_channel(HISTORY_CHANNEL_ID)
@@ -63,6 +122,18 @@ async def random_speaker():
         message = create_text(words)
     if await safe_send(channel, message):
         logger.info("ランダム発言済")
+
+
+@tasks.loop(minutes=5)
+async def growth_decay():
+    """育成状態を時間経過に応じて変化させる"""
+    growth_state.decay()
+
+
+@growth_decay.before_loop
+async def before_growth_decay():
+    """育成状態の減衰処理をBot接続後まで待機する"""
+    await bot.wait_until_ready()
 
 
 @random_speaker.before_loop
@@ -90,8 +161,9 @@ async def on_raw_reaction_add(payload):
 
     channel = bot.get_channel(payload.channel_id)
     if channel is not None:
+        growth_state.feed(15)
         await asyncio.sleep(5)
-        await safe_send(channel, "むしゃむしゃ")
+        await safe_send(channel, growth_state.feeding_text())
 
 
 @bot.event
@@ -119,12 +191,18 @@ async def on_message(message):
     if history_channel:
         channels.append(history_channel)
 
+    growth_state.mood = min(growth_state.mood + 1, 100)
+
+    # 間を開ける
+    await asyncio.sleep(2)
+
     # leafy_greenのカスタム絵文字に反応する
     if re.search(
         rf"<a?:{re.escape(LEAFY_GREEN_EMOJI_NAME)}:\d+>",
         content,
     ):
-        await safe_send(channel, "むしゃむしゃ")
+        growth_state.feed(15)
+        await safe_send(channel, growth_state.feeding_text())
         return
 
     # 確定で反応させるもの
@@ -140,7 +218,13 @@ async def on_message(message):
         return
 
     if re.search(r"キャベツ|きゃべつ", content):
-        await safe_send(channel, "きゃべつおいしい")
+        growth_state.feed(5)
+        await safe_send(channel, growth_state.feeding_text())
+        return
+
+    condition_message = growth_state.condition_text()
+    if condition_message is not None and random.random() < 0.5:
+        await safe_send(channel, condition_message)
         return
 
     if re.search(r"レタス|れたす", content):
@@ -159,7 +243,7 @@ async def on_message(message):
     if random.random() < 0.2:
         return
 
-    if content.endswith(("よね", "ようね", "たね")):
+    if content.endswith(("よね", "ようね", "たね", "ねー")):
         await safe_send(
             channel,
             random.choice(["ね", "ねー", "うん", "うーん"]),
@@ -175,6 +259,7 @@ async def on_message(message):
         return
 
     if re.search(r"かわいい|カワイイ|可愛い|えらい|エライ|偉い|すごい|スゴイ|凄い", content):
+        growth_state.mood = min(growth_state.mood + 5, 100)
         await safe_send(channel, "えへへ")
         if random.random() < 0.5:
             return
@@ -208,6 +293,7 @@ async def on_message(message):
         return
 
     if re.search(r"こら|コラ|だめ|ダメ|聞いて|きいて", content):
+        growth_state.mood = max(growth_state.mood - 5, 0)
         await safe_send(channel, "？")
 
     if re.search(r"なに|何|なんで|なんだ", content):
@@ -324,8 +410,10 @@ async def main():
         await bot.start(TOKEN)
     finally:
         random_speaker.cancel()
+        growth_decay.cancel()
         with suppress(asyncio.CancelledError):
             await random_speaker
+            await growth_decay
         await http_runner.cleanup()
 
 
