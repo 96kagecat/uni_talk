@@ -63,8 +63,8 @@ class GrowthState:
         if self.fullness >= 90:
             return random.choice(["むしゃむしゃ", "もうおなかいっぱい", "げふ"])
         if self.mood < 30:
-            return random.choice(["むしゃむしゃ……", "ちょっとげんき", "ふきげん"])
-        return random.choice(["むしゃむしゃ", "おいしい", "もっとたべたい"])
+            return random.choice(["むしゃむしゃ", "げんきない", "ふきげん", "もっと"])
+        return random.choice(["むしゃむしゃ", "きゃべつおいしい", "もっと"])
 
     def condition_text(self):
         """満腹度と機嫌に応じた現在の反応を返す
@@ -192,9 +192,6 @@ async def on_message(message):
         channels.append(history_channel)
 
     growth_state.mood = min(growth_state.mood + 1, 100)
-
-    # 間を開ける
-    await asyncio.sleep(2)
 
     # leafy_greenのカスタム絵文字に反応する
     if re.search(
@@ -343,6 +340,9 @@ async def safe_send(channel, content=None, **kwargs):
     Returns:
         bool: 送信できた場合はTrue、抑制または失敗した場合はFalse
     """
+    # 間を開ける
+    await asyncio.sleep(2)
+
     global _rate_limit_until
 
     loop = asyncio.get_running_loop()
