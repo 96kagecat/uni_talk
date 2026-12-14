@@ -3,7 +3,11 @@ name: Keep Bot Alive
 concurrency:
   group: discord-random-bot
   cancel-in-progress: false
-  
+
+permissions:
+  contents: read
+  actions: write
+
 on:
   schedule:
     # 15分ごとに起動（UTC基準）。実行中なら待機列に入り、待機は常に最新の1つだけが残る
@@ -13,7 +17,7 @@ on:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    # 5時間55分経ったら終了して、待機中の次の実行に引き継ぐ
+    # botは5時間30分で終了して次の実行を起動する。355分は上限の保険
     timeout-minutes: 355
 
     steps:
@@ -39,4 +43,16 @@ jobs:
           HISTORY_CHANNEL_ID: ${{ secrets.HISTORY_CHANNEL_ID }}
           INTERVAL_SECONDS: ${{ secrets.INTERVAL_SECONDS }}
           TEST_CHANNEL_ID: ${{ secrets.TEST_CHANNEL_ID }}
-        run: python bot.py
+        run: |
+          start=$(date +%s)
+          timeout 19800 python bot.py || true
+          elapsed=$(( $(date +%s) - start ))
+          if [ "$elapsed" -lt 600 ]; then
+            echo "Bot exited after ${elapsed}s; waiting before dispatching the next run."
+            sleep $((600 - elapsed))
+          fi
+
+      - name: Dispatch next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keep_alive.yml --ref main --repo "${{ github.repository }}"
