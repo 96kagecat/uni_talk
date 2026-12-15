@@ -49,10 +49,10 @@ class GrowthState:
         self.mood = min(self.mood + max(amount // 2, 1), 100)
 
     def decay(self):
-        """時間経過によって満腹度と機嫌を少し下げる"""
+        """時間経過によって満腹度を下げ、機嫌を平常へ戻す"""
         self.fullness = max(self.fullness - 1, 0)
-        if self.fullness < 20:
-            self.mood = max(self.mood - 2, 0)
+        if self.mood < 50:
+            self.mood = min(self.mood + 2, 50)
 
     def feeding_text(self):
         """食後の満腹度と機嫌に応じた反応を返す
