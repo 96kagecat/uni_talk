@@ -36,7 +36,7 @@ class GrowthState:
     """Botの一時的な育成状態を管理する"""
 
     def __init__(self):
-        self.fullness = random.randint(20, 80)
+        self.fullness = random.randint(0, 80)
         self.mood = random.randint(20, 80)
 
     def feed(self, amount=10):
@@ -49,8 +49,7 @@ class GrowthState:
         self.mood = min(self.mood + max(amount // 2, 1), 100)
 
     def decay(self):
-        """時間経過によって満腹度を下げ、機嫌を平常へ戻す"""
-        self.fullness = max(self.fullness - 1, 0)
+        """時間経過によって機嫌を平常へ戻す"""
         if self.mood < 50:
             self.mood = min(self.mood + 2, 50)
 
