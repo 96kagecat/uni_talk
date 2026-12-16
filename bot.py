@@ -5,6 +5,7 @@ import logging
 import random
 import re
 from contextlib import suppress
+from datetime import datetime, timedelta, timezone
 
 import discord
 from aiohttp import web
@@ -30,6 +31,10 @@ logger = logging.getLogger(__name__)
 intents = discord.Intents.default()
 intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
+
+# ランダム発言を止める時間帯（日本時間の1時から5時まで）
+JST = timezone(timedelta(hours=9))
+QUIET_HOURS = range(1, 5)
 
 
 class GrowthState:
@@ -98,6 +103,10 @@ async def on_ready():
 @tasks.loop(seconds=INTERVAL_SECONDS)
 async def random_speaker():
     """ランダム発言"""
+    if datetime.now(JST).hour in QUIET_HOURS:
+        logger.info("夜中のためランダム発言しない")
+        return
+
     if random.random() < 0.7:
         logger.info("今回は発言しない")
         return
