@@ -288,7 +288,7 @@ async def on_message(message):
         await safe_send(channel, "ゆるす")
         return
 
-    if re.search(r"こら|コラ|だめ|ダメ|聞いて|きいて", content):
+    if re.search(r"こら|コラ|だめ|ダメ|聞いて|きいて|違う|ちがう", content):
         growth_state.mood = max(growth_state.mood - 5, 0)
         await safe_send(channel, "？")
 
