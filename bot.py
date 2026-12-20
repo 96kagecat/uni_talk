@@ -89,6 +89,9 @@ class GrowthState:
 
 growth_state = GrowthState()
 
+# 起動直後のランダム発言を1回だけスキップするためのフラグ
+_random_speaker_first_run = True
+
 
 @bot.event
 async def on_ready():
@@ -103,6 +106,12 @@ async def on_ready():
 @tasks.loop(seconds=INTERVAL_SECONDS)
 async def random_speaker():
     """ランダム発言"""
+    global _random_speaker_first_run
+    if _random_speaker_first_run:
+        _random_speaker_first_run = False
+        logger.info("起動直後のためランダム発言をスキップする")
+        return
+
     if datetime.now(JST).hour in QUIET_HOURS:
         logger.info("夜中のためランダム発言しない")
         return
